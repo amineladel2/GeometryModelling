@@ -21,6 +21,8 @@ public:
 
     void clear();
     void checkMesh();
+    bool readFile(std::string filename);
+    void normalize();
 };
 
 #endif

@@ -37,6 +37,6 @@ add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
     COMMAND ${CMAKE_COMMAND} -E copy_directory
         ${CMAKE_SOURCE_DIR}/Shaders $<TARGET_FILE_DIR:${PROJECT_NAME}>/Shaders
     COMMAND ${CMAKE_COMMAND} -E copy
-        ${CMAKE_SOURCE_DIR}/assets/meshes/Cube.obj
-        $<TARGET_FILE_DIR:${PROJECT_NAME}>/Cube.obj
+        ${CMAKE_SOURCE_DIR}/assets/meshes/cgear.obj
+        $<TARGET_FILE_DIR:${PROJECT_NAME}>/cgear.obj
 )
