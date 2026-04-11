@@ -23,6 +23,7 @@ public:
     void checkMesh();
     bool readFile(std::string filename);
     void normalize();
+    void computeNormals();
 };
 
 #endif

@@ -162,3 +162,14 @@ void Mesh::normalize()
         vertices[i]->point->Z = (vertices[i]->point->Z - cz) / scale;
     }
 }
+
+void Mesh::computeNormals()
+{
+    unsigned int i;
+    for (i = 0; i < faces.size(); i++) {
+        if (faces[i] != NULL) faces[i]->computeNormal();
+    }
+    for (i = 0; i < vertices.size(); i++) {
+        if (vertices[i] != NULL) vertices[i]->computeNormal();
+    }
+}
