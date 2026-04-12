@@ -16,6 +16,7 @@ include_directories(
 )
 
 set(SOURCE_FILES
+    src/Main.cpp
     src/Point3D.cpp
     src/Vector3D.cpp
     src/HalfEdge.cpp
