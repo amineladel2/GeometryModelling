@@ -512,6 +512,7 @@ void initInterface(int argc, char* argv[])
     glutAddMenuEntry("Wireframe", 3);
     glutAddMenuEntry("Vertices", 4);
     glutAddMenuEntry("Normals", 5);
+    glutAddMenuEntry("Silhouette", 6);
 
     int sm2 = glutCreateMenu(menu);
     glutAddMenuEntry("Inflate", 8);

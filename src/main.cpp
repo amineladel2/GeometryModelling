@@ -173,6 +173,44 @@ void display()
         glBindVertexArray(0);
     }
 
+    // Silhouette (devoir obligatoire)
+    if (drawsilhouette) {
+        glLineWidth(4.0);
+        color[0] = 1.0f; color[1] = 0.0f; color[2] = 0.0f; color[3] = 1.0f;
+        glUniform4fv(glGetUniformLocation(shaderprogram, "kd"), 1, &color[0]);
+
+        vector<GLuint> silEdges;
+        unsigned int i;
+        for (i = 0; i < mesh->halfedges.size(); i++) {
+            HalfEdge* e = mesh->halfedges[i];
+            if (e->twin == NULL) continue;
+            Vertex* v1 = e->source;
+            Vertex* v2 = e->twin->source;
+
+            Vector3D viewDir(camera_eye.X - v1->point->X,
+                             camera_eye.Y - v1->point->Y,
+                             camera_eye.Z - v1->point->Z);
+            double d1 = (*(e->face->normal)) * viewDir;
+            double d2 = (*(e->twin->face->normal)) * viewDir;
+
+            if (d1 * d2 <= 0.0) {
+                silEdges.push_back(v1->index);
+                silEdges.push_back(v2->index);
+            }
+        }
+
+        GLuint buf;
+        glGenBuffers(1, &buf);
+        glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, buf);
+        glBufferData(GL_ELEMENT_ARRAY_BUFFER, silEdges.size() * sizeof(GLuint), &silEdges[0], GL_STATIC_DRAW);
+        glBindBuffer(GL_ARRAY_BUFFER, buffers[BUFFER_VERTICES]);
+        glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 0, 0);
+        glEnableVertexAttribArray(0);
+        glBindBuffer(GL_ARRAY_BUFFER, buffers[BUFFER_NORMALS_PERVERTEX]);
+        glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, 0, 0);
+        glEnableVertexAttribArray(1);
+        glDrawElements(GL_LINES, silEdges.size(), GL_UNSIGNED_INT, 0);
+        glDeleteBuffers(1, &buf);
     }
 
     if (drawnormals && vaos[VAO_NORMALS]) {
