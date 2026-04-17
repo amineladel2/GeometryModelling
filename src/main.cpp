@@ -31,6 +31,11 @@ void clearSelection()
 void menu(int item)
 {
     switch (item) {
+    case MENU_TRIANGULATE:
+        mesh->triangulate();
+        mesh->computeNormals();
+        makeBuffers(mesh);
+        break;
 
     case MENU_SHADING:
         smooth = !smooth;

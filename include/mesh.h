@@ -24,6 +24,8 @@ public:
     bool readFile(std::string filename);
     void normalize();
     void computeNormals();
+    void triangulate();
+    bool triangulate(Face* f);
 };
 
 #endif

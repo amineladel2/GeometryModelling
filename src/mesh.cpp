@@ -126,6 +126,17 @@ bool Mesh::readFile(string filename)
     return true;
 }
 
+void Mesh::computeNormals()
+{
+    unsigned int i;
+    for (i = 0; i < faces.size(); i++) {
+        if (faces[i] != NULL) faces[i]->computeNormal();
+    }
+    for (i = 0; i < vertices.size(); i++) {
+        if (vertices[i] != NULL) vertices[i]->computeNormal();
+    }
+}
+
 void Mesh::normalize()
 {
     if (vertices.size() < 1) return;
@@ -162,14 +173,85 @@ void Mesh::normalize()
         vertices[i]->point->Z = (vertices[i]->point->Z - cz) / scale;
     }
 }
-
-void Mesh::computeNormals()
+void Mesh::triangulate()
 {
-    unsigned int i;
-    for (i = 0; i < faces.size(); i++) {
-        if (faces[i] != NULL) faces[i]->computeNormal();
-    }
-    for (i = 0; i < vertices.size(); i++) {
-        if (vertices[i] != NULL) vertices[i]->computeNormal();
+    int nbFaces = (int)faces.size();
+    int i;
+    for (i = 0; i < nbFaces; i++) {
+        if (faces[i] != NULL) triangulate(faces[i]);
     }
 }
+
+bool Mesh::triangulate(Face* f)
+{
+    if (f == NULL || f->halfedge == NULL) return false;
+
+    int N = 0;
+    HalfEdge* curr = f->halfedge;
+    do {
+        N++;
+        curr = curr->next;
+    } while (curr != f->halfedge && curr != NULL);
+
+    if (N <= 3) return false;
+
+    // Triangulation par eventail (faces convexes)
+    Point3D somme(0, 0, 0);
+    curr = f->halfedge;
+    int i;
+    for (i = 0; i < N; i++) {
+        somme.X += curr->source->point->X;
+        somme.Y += curr->source->point->Y;
+        somme.Z += curr->source->point->Z;
+        curr = curr->next;
+    }
+    somme.X /= N; somme.Y /= N; somme.Z /= N;
+
+    Vertex* centre = new Vertex();
+    centre->point = new Point3D(somme.X, somme.Y, somme.Z);
+    centre->index = (int)vertices.size();
+    vertices.push_back(centre);
+
+    vector<HalfEdge*> bord;
+    curr = f->halfedge;
+    for (i = 0; i < N; i++) {
+        bord.push_back(curr);
+        curr = curr->next;
+    }
+
+    vector<HalfEdge*> versCentre(N);
+    vector<HalfEdge*> depuisCentre(N);
+    for (i = 0; i < N; i++) {
+        versCentre[i] = new HalfEdge();
+        depuisCentre[i] = new HalfEdge();
+        versCentre[i]->source = bord[(i + 1) % N]->source;
+        depuisCentre[i]->source = centre;
+        versCentre[i]->index = (int)halfedges.size(); halfedges.push_back(versCentre[i]);
+        depuisCentre[i]->index = (int)halfedges.size(); halfedges.push_back(depuisCentre[i]);
+        versCentre[i]->twin = depuisCentre[i];
+        depuisCentre[i]->twin = versCentre[i];
+    }
+    centre->originof = depuisCentre[0];
+
+    for (i = 0; i < N; i++) {
+        HalfEdge* he = bord[i];
+        HalfEdge* vin = versCentre[i];
+        HalfEdge* vout = depuisCentre[i];
+        he->next = vin; vin->prev = he;
+        vin->next = vout; vout->prev = vin;
+        vout->next = he; he->prev = vout;
+
+        Face* tri = (i == 0) ? f : new Face();
+        if (i > 0) {
+            tri->index = (int)faces.size();
+            faces.push_back(tri);
+        }
+        tri->halfedge = he;
+        he->face = tri;
+        vin->face = tri;
+        vout->face = tri;
+    }
+
+    return true;
+}
+
