@@ -527,6 +527,7 @@ void initInterface(int argc, char* argv[])
     glutAddSubMenu("Draw", sm1);
     glutAddSubMenu("Mesh Operations", sm2);
     glutAddSubMenu("Select", sm3);
+    glutAddMenuEntry("Triangulate", 14);
     glutAddMenuEntry("Exit", 16);
     glutAttachMenu(GLUT_RIGHT_BUTTON);
 }

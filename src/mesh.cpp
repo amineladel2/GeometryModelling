@@ -126,17 +126,6 @@ bool Mesh::readFile(string filename)
     return true;
 }
 
-void Mesh::computeNormals()
-{
-    unsigned int i;
-    for (i = 0; i < faces.size(); i++) {
-        if (faces[i] != NULL) faces[i]->computeNormal();
-    }
-    for (i = 0; i < vertices.size(); i++) {
-        if (vertices[i] != NULL) vertices[i]->computeNormal();
-    }
-}
-
 void Mesh::normalize()
 {
     if (vertices.size() < 1) return;
@@ -173,6 +162,18 @@ void Mesh::normalize()
         vertices[i]->point->Z = (vertices[i]->point->Z - cz) / scale;
     }
 }
+
+void Mesh::computeNormals()
+{
+    unsigned int i;
+    for (i = 0; i < faces.size(); i++) {
+        if (faces[i] != NULL) faces[i]->computeNormal();
+    }
+    for (i = 0; i < vertices.size(); i++) {
+        if (vertices[i] != NULL) vertices[i]->computeNormal();
+    }
+}
+
 void Mesh::triangulate()
 {
     int nbFaces = (int)faces.size();
@@ -195,63 +196,121 @@ bool Mesh::triangulate(Face* f)
 
     if (N <= 3) return false;
 
-    // Triangulation par eventail (faces convexes)
-    Point3D somme(0, 0, 0);
+    Vector3D normale(0.0, 0.0, 0.0);
     curr = f->halfedge;
-    int i;
-    for (i = 0; i < N; i++) {
-        somme.X += curr->source->point->X;
-        somme.Y += curr->source->point->Y;
-        somme.Z += curr->source->point->Z;
+    do {
+        Point3D* p1 = curr->source->point;
+        Point3D* p2 = curr->next->source->point;
+        normale.dX += (p1->Y - p2->Y) * (p1->Z + p2->Z);
+        normale.dY += (p1->Z - p2->Z) * (p1->X + p2->X);
+        normale.dZ += (p1->X - p2->X) * (p1->Y + p2->Y);
         curr = curr->next;
-    }
-    somme.X /= N; somme.Y /= N; somme.Z /= N;
+    } while (curr != f->halfedge);
+    normale.normalize();
 
-    Vertex* centre = new Vertex();
-    centre->point = new Point3D(somme.X, somme.Y, somme.Z);
-    centre->index = (int)vertices.size();
-    vertices.push_back(centre);
+    while (N > 3) {
+        HalfEdge* oreille = NULL;
 
-    vector<HalfEdge*> bord;
-    curr = f->halfedge;
-    for (i = 0; i < N; i++) {
-        bord.push_back(curr);
-        curr = curr->next;
-    }
+        curr = f->halfedge;
+        int i;
+        for (i = 0; i < N; i++) {
+            HalfEdge* prev = curr->prev;
+            HalfEdge* next = curr->next;
+            Point3D* pPrev = prev->source->point;
+            Point3D* pCurr = curr->source->point;
+            Point3D* pNext = next->source->point;
 
-    vector<HalfEdge*> versCentre(N);
-    vector<HalfEdge*> depuisCentre(N);
-    for (i = 0; i < N; i++) {
-        versCentre[i] = new HalfEdge();
-        depuisCentre[i] = new HalfEdge();
-        versCentre[i]->source = bord[(i + 1) % N]->source;
-        depuisCentre[i]->source = centre;
-        versCentre[i]->index = (int)halfedges.size(); halfedges.push_back(versCentre[i]);
-        depuisCentre[i]->index = (int)halfedges.size(); halfedges.push_back(depuisCentre[i]);
-        versCentre[i]->twin = depuisCentre[i];
-        depuisCentre[i]->twin = versCentre[i];
-    }
-    centre->originof = depuisCentre[0];
+            Vector3D v1(pCurr->X - pPrev->X, pCurr->Y - pPrev->Y, pCurr->Z - pPrev->Z);
+            Vector3D v2(pNext->X - pCurr->X, pNext->Y - pCurr->Y, pNext->Z - pCurr->Z);
+            Vector3D croix = v1.crossproduct(v2);
 
-    for (i = 0; i < N; i++) {
-        HalfEdge* he = bord[i];
-        HalfEdge* vin = versCentre[i];
-        HalfEdge* vout = depuisCentre[i];
-        he->next = vin; vin->prev = he;
-        vin->next = vout; vout->prev = vin;
-        vout->next = he; he->prev = vout;
+            if (croix * normale > 1e-5) {
+                bool estOreille = true;
+                HalfEdge* test = next->next;
+                while (test != prev) {
+                    Point3D* pTest = test->source->point;
+                    Vector3D v0(pNext->X - pPrev->X, pNext->Y - pPrev->Y, pNext->Z - pPrev->Z);
+                    Vector3D v1b(pCurr->X - pPrev->X, pCurr->Y - pPrev->Y, pCurr->Z - pPrev->Z);
+                    Vector3D v2b(pTest->X - pPrev->X, pTest->Y - pPrev->Y, pTest->Z - pPrev->Z);
 
-        Face* tri = (i == 0) ? f : new Face();
-        if (i > 0) {
-            tri->index = (int)faces.size();
-            faces.push_back(tri);
+                    double dot00 = v0 * v0;
+                    double dot01 = v0 * v1b;
+                    double dot02 = v0 * v2b;
+                    double dot11 = v1b * v1b;
+                    double dot12 = v1b * v2b;
+                    double denom = dot00 * dot11 - dot01 * dot01;
+
+                    if (denom > 1e-8 || denom < -1e-8) {
+                        double inv = 1.0 / denom;
+                        double u = (dot11 * dot02 - dot01 * dot12) * inv;
+                        double v = (dot00 * dot12 - dot01 * dot02) * inv;
+                        if (u >= -1e-5 && v >= -1e-5 && u + v <= 1.0 + 1e-5) {
+                            estOreille = false;
+                            break;
+                        }
+                    }
+                    test = test->next;
+                }
+                if (estOreille) {
+                    oreille = prev;
+                    break;
+                }
+            }
+            curr = curr->next;
         }
-        tri->halfedge = he;
-        he->face = tri;
-        vin->face = tri;
-        vout->face = tri;
+
+        if (oreille == NULL) {
+            curr = f->halfedge;
+            for (i = 0; i < N; i++) {
+                Point3D* pPrev = curr->prev->source->point;
+                Point3D* pCurr = curr->source->point;
+                Point3D* pNext = curr->next->source->point;
+                Vector3D v1(pCurr->X - pPrev->X, pCurr->Y - pPrev->Y, pCurr->Z - pPrev->Z);
+                Vector3D v2(pNext->X - pCurr->X, pNext->Y - pCurr->Y, pNext->Z - pCurr->Z);
+                Vector3D croix = v1.crossproduct(v2);
+                if (croix * normale > -1e-5) {
+                    oreille = curr->prev;
+                    break;
+                }
+                curr = curr->next;
+            }
+            if (oreille == NULL) oreille = f->halfedge;
+        }
+
+        HalfEdge* h0 = oreille;
+        HalfEdge* h1 = h0->next;
+        HalfEdge* h2 = h1->next;
+        HalfEdge* hPrev = h0->prev;
+        Vertex* v0 = h0->source;
+        Vertex* v2 = h2->source;
+
+        HalfEdge* hNew = new HalfEdge();
+        HalfEdge* hNewTwin = new HalfEdge();
+        hNew->source = v2;
+        hNewTwin->source = v0;
+        hNew->twin = hNewTwin;
+        hNewTwin->twin = hNew;
+        hNew->index = (int)halfedges.size(); halfedges.push_back(hNew);
+        hNewTwin->index = (int)halfedges.size(); halfedges.push_back(hNewTwin);
+
+        Face* tri = new Face();
+        tri->index = (int)faces.size();
+        faces.push_back(tri);
+        tri->halfedge = h0;
+
+        h1->next = hNew; hNew->prev = h1;
+        hNew->next = h0; h0->prev = hNew;
+        h0->face = tri;
+        h1->face = tri;
+        hNew->face = tri;
+
+        f->halfedge = hNewTwin;
+        hPrev->next = hNewTwin; hNewTwin->prev = hPrev;
+        hNewTwin->next = h2; h2->prev = hNewTwin;
+        hNewTwin->face = f;
+
+        N--;
     }
 
     return true;
 }
-
