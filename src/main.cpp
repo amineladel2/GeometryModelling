@@ -8,6 +8,7 @@
 #include <glm/gtc/type_ptr.hpp>
 
 #include "mesh.h"
+#include "geometrytests.h"
 #include "viewer.h"
 
 using namespace std;
@@ -244,6 +245,7 @@ void initMesh()
     cout << "Reading mesh from file...\n";
     mesh = new Mesh();
     if (mesh->readFile("cgear.obj")) {
+        runAllTests(mesh);
         makeBuffers(mesh);
     }
 }

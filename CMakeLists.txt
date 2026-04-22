@@ -23,6 +23,7 @@ set(SOURCE_FILES
     src/Vertex.cpp
     src/Face.cpp
     src/Mesh.cpp
+    src/GeometryTests.cpp
 )
 
 add_executable(${PROJECT_NAME} ${SOURCE_FILES})
