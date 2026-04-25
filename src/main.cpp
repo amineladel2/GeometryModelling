@@ -105,6 +105,21 @@ void menu(int item)
 
 
 
+    case MENU_REVOLUTION:
+    {
+        vector<Point3D> profil;
+        profil.push_back(Point3D(0.2, 0.0, 0));
+        profil.push_back(Point3D(0.4, 0.2, 0));
+        profil.push_back(Point3D(0.55, 0.45, 0));
+        profil.push_back(Point3D(0.6, 0.75, 0));
+        profil.push_back(Point3D(0.45, 1.05, 0));
+        profil.push_back(Point3D(0.5, 1.3, 0));
+        profil.push_back(Point3D(0.7, 1.6, 0));
+        profil.push_back(Point3D(0.4, 2.0, 0));
+        mesh->buildRevolutionSurface(profil, 24);
+        mesh->computeNormals();
+        makeBuffers(mesh);
+        break;
     }
 
     case MENU_EXIT:

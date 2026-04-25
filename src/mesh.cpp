@@ -314,3 +314,74 @@ bool Mesh::triangulate(Face* f)
 
     return true;
 }
+
+void Mesh::buildRevolutionSurface(vector<Point3D> profile, int steps)
+{
+    clear();
+    int n = (int)profile.size();
+    double pi = 3.14159265358979;
+    int i, j, k;
+
+    for (i = 0; i < steps; i++) {
+        double angle = 2.0 * pi * i / steps;
+        for (j = 0; j < n; j++) {
+            Vertex* v = new Vertex();
+            double rx = profile[j].X * cos(angle);
+            double ry = profile[j].Y;
+            double rz = profile[j].X * sin(angle);
+            v->point = new Point3D(rx, ry, rz);
+            v->index = (int)vertices.size();
+            vertices.push_back(v);
+        }
+    }
+
+    vector<HalfEdge*> tabHe(steps * (n - 1) * 4, (HalfEdge*)NULL);
+
+    for (i = 0; i < steps; i++) {
+        for (j = 0; j < n - 1; j++) {
+            int fi = i * (n - 1) + j;
+            Face* f = new Face();
+            f->index = (int)faces.size();
+            faces.push_back(f);
+
+            int sommets[4];
+            sommets[0] = i * n + j;
+            sommets[1] = i * n + j + 1;
+            sommets[2] = ((i + 1) % steps) * n + j + 1;
+            sommets[3] = ((i + 1) % steps) * n + j;
+
+            for (k = 0; k < 4; k++) {
+                HalfEdge* h = new HalfEdge();
+                h->source = vertices[sommets[k]];
+                h->face = f;
+                h->index = (int)halfedges.size();
+                halfedges.push_back(h);
+                tabHe[fi * 4 + k] = h;
+                if (vertices[sommets[k]]->originof == NULL)
+                    vertices[sommets[k]]->originof = h;
+            }
+
+            f->halfedge = tabHe[fi * 4];
+            for (k = 0; k < 4; k++) {
+                tabHe[fi * 4 + k]->next = tabHe[fi * 4 + (k + 1) % 4];
+                tabHe[fi * 4 + k]->prev = tabHe[fi * 4 + (k + 3) % 4];
+            }
+        }
+    }
+
+    for (i = 0; i < steps; i++) {
+        for (j = 0; j < n - 1; j++) {
+            int fi = i * (n - 1) + j;
+            int fp = ((i - 1 + steps) % steps) * (n - 1) + j;
+            tabHe[fi * 4]->twin = tabHe[fp * 4 + 2];
+            tabHe[fp * 4 + 2]->twin = tabHe[fi * 4];
+            if (j < n - 2) {
+                int fa = i * (n - 1) + j + 1;
+                tabHe[fi * 4 + 1]->twin = tabHe[fa * 4 + 3];
+                tabHe[fa * 4 + 3]->twin = tabHe[fi * 4 + 1];
+            }
+        }
+    }
+
+    normalize();
+}
