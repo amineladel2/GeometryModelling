@@ -27,6 +27,7 @@ public:
     void triangulate();
     bool triangulate(Face* f);
     void buildRevolutionSurface(std::vector<Point3D> profile, int steps);
+    void simplify();
 };
 
 #endif

@@ -516,6 +516,7 @@ void initInterface(int argc, char* argv[])
 
     int sm2 = glutCreateMenu(menu);
     glutAddMenuEntry("Inflate", 8);
+    glutAddMenuEntry("Simplification", 9);
 
     int sm3 = glutCreateMenu(menu);
     glutAddMenuEntry("Closest Edge", 10);

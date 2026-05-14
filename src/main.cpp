@@ -104,6 +104,10 @@ void menu(int item)
     }
 
 
+    case MENU_SIMPLIFY:
+        mesh->simplify();
+        makeBuffers(mesh);
+        break;
 
     case MENU_REVOLUTION:
     {
