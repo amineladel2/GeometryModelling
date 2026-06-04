@@ -103,6 +103,12 @@ void menu(int item)
         break;
     }
 
+    case MENU_CATMULL:
+        mesh->subdivisionCatmullClark();
+        clearSelection();
+        mesh->computeNormals();
+        makeBuffers(mesh);
+        break;
 
     case MENU_SIMPLIFY:
         mesh->simplify();

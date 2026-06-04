@@ -538,6 +538,232 @@ void Mesh::simplify()
     computeNormals();
 }
 
+void Mesh::subdivisionCatmullClark()
+{
+    if (faces.empty()) return;
+
+    map<Face*, Point3D> pointsFace;
+    map<Vertex*, set<Vertex*> > voisins;
+    map<Vertex*, vector<Face*> > facesParSommet;
+    map<pair<Vertex*, Vertex*>, int> nbFacesParArete;
+
+    unsigned int i;
+    for (i = 0; i < faces.size(); i++) {
+        Face* f = faces[i];
+        if (f == NULL || f->halfedge == NULL) continue;
+
+        Point3D somme(0, 0, 0);
+        int compte = 0;
+        HalfEdge* h = f->halfedge;
+        do {
+            somme.X += h->source->point->X;
+            somme.Y += h->source->point->Y;
+            somme.Z += h->source->point->Z;
+            compte++;
+            h = h->next;
+        } while (h != f->halfedge && h != NULL);
+
+        if (compte > 0) {
+            somme.X /= compte;
+            somme.Y /= compte;
+            somme.Z /= compte;
+        }
+        pointsFace[f] = somme;
+    }
+
+    for (i = 0; i < halfedges.size(); i++) {
+        HalfEdge* h = halfedges[i];
+        if (h == NULL || h->source == NULL || h->next == NULL || h->next->source == NULL) continue;
+        Vertex* v = h->source;
+        Vertex* w = h->next->source;
+        voisins[v].insert(w);
+        voisins[w].insert(v);
+        if (h->face != NULL) {
+            facesParSommet[v].push_back(h->face);
+            nbFacesParArete[makeEdgeKey(v, w)]++;
+        }
+    }
+
+    map<pair<Vertex*, Vertex*>, Point3D> pointsArete;
+    for (i = 0; i < halfedges.size(); i++) {
+        HalfEdge* h = halfedges[i];
+        if (h == NULL || h->source == NULL || h->next == NULL) continue;
+        Vertex* v = h->source;
+        Vertex* w = h->next->source;
+        pair<Vertex*, Vertex*> cle = makeEdgeKey(v, w);
+        if (pointsArete.count(cle) > 0) continue;
+
+        bool bord = (nbFacesParArete[cle] < 2);
+        Point3D pt(0, 0, 0);
+
+        if (!bord && h->twin != NULL && h->face != NULL && h->twin->face != NULL) {
+            Point3D& f1 = pointsFace[h->face];
+            Point3D& f2 = pointsFace[h->twin->face];
+            pt.X = (v->point->X + w->point->X + f1.X + f2.X) / 4.0;
+            pt.Y = (v->point->Y + w->point->Y + f1.Y + f2.Y) / 4.0;
+            pt.Z = (v->point->Z + w->point->Z + f1.Z + f2.Z) / 4.0;
+        } else {
+            pt.X = (v->point->X + w->point->X) / 2.0;
+            pt.Y = (v->point->Y + w->point->Y) / 2.0;
+            pt.Z = (v->point->Z + w->point->Z) / 2.0;
+        }
+        pointsArete[cle] = pt;
+    }
+
+    map<Vertex*, Point3D> pointsSommet;
+    map<Vertex*, set<Vertex*> >::iterator itV;
+    for (itV = voisins.begin(); itV != voisins.end(); ++itV) {
+        Vertex* v = itV->first;
+        set<Vertex*>& nb = itV->second;
+        int n = (int)nb.size();
+        if (n == 0) {
+            pointsSommet[v] = *v->point;
+            continue;
+        }
+
+        vector<Vertex*> voisinsBord;
+        set<Vertex*>::iterator itN;
+        for (itN = nb.begin(); itN != nb.end(); ++itN) {
+            if (nbFacesParArete[makeEdgeKey(v, *itN)] < 2)
+                voisinsBord.push_back(*itN);
+        }
+
+        if (!voisinsBord.empty()) {
+            Point3D np(6.0 * v->point->X, 6.0 * v->point->Y, 6.0 * v->point->Z);
+            int b;
+            for (b = 0; b < (int)voisinsBord.size(); b++) {
+                np.X += voisinsBord[b]->point->X;
+                np.Y += voisinsBord[b]->point->Y;
+                np.Z += voisinsBord[b]->point->Z;
+            }
+            double denom = 6.0 + (double)voisinsBord.size();
+            np.X /= denom; np.Y /= denom; np.Z /= denom;
+            pointsSommet[v] = np;
+        } else {
+            Point3D F(0, 0, 0);
+            vector<Face*>& fs = facesParSommet[v];
+            int f;
+            for (f = 0; f < (int)fs.size(); f++) {
+                F.X += pointsFace[fs[f]].X;
+                F.Y += pointsFace[fs[f]].Y;
+                F.Z += pointsFace[fs[f]].Z;
+            }
+            int nf = (int)fs.size();
+            if (nf > 0) { F.X /= nf; F.Y /= nf; F.Z /= nf; }
+
+            Point3D R(0, 0, 0);
+            for (itN = nb.begin(); itN != nb.end(); ++itN) {
+                R.X += (v->point->X + (*itN)->point->X) / 2.0;
+                R.Y += (v->point->Y + (*itN)->point->Y) / 2.0;
+                R.Z += (v->point->Z + (*itN)->point->Z) / 2.0;
+            }
+            R.X /= n; R.Y /= n; R.Z /= n;
+
+            Point3D P = *v->point;
+            Point3D np(0, 0, 0);
+            np.X = (F.X + 2.0 * R.X + (n - 3.0) * P.X) / n;
+            np.Y = (F.Y + 2.0 * R.Y + (n - 3.0) * P.Y) / n;
+            np.Z = (F.Z + 2.0 * R.Z + (n - 3.0) * P.Z) / n;
+            pointsSommet[v] = np;
+        }
+    }
+
+    vector<Vertex*> newVerts;
+    vector<HalfEdge*> newHedges;
+    vector<Face*> newFaces;
+
+    map<Vertex*, Vertex*> mapV;
+    map<Face*, Vertex*> mapF;
+    map<pair<Vertex*, Vertex*>, Vertex*> mapE;
+    map<pair<Vertex*, Vertex*>, HalfEdge*> mapTwin;
+
+    map<Vertex*, Point3D>::iterator itP;
+    for (itP = pointsSommet.begin(); itP != pointsSommet.end(); ++itP) {
+        Vertex* nv = new Vertex();
+        nv->point = new Point3D(itP->second.X, itP->second.Y, itP->second.Z);
+        nv->index = (int)newVerts.size();
+        newVerts.push_back(nv);
+        mapV[itP->first] = nv;
+    }
+    for (i = 0; i < vertices.size(); i++) {
+        if (vertices[i] != NULL && mapV.count(vertices[i]) == 0) {
+            Vertex* nv = new Vertex();
+            nv->point = new Point3D(vertices[i]->point->X, vertices[i]->point->Y, vertices[i]->point->Z);
+            nv->index = (int)newVerts.size();
+            newVerts.push_back(nv);
+            mapV[vertices[i]] = nv;
+        }
+    }
+    map<Face*, Point3D>::iterator itF;
+    for (itF = pointsFace.begin(); itF != pointsFace.end(); ++itF) {
+        Vertex* nv = new Vertex();
+        nv->point = new Point3D(itF->second.X, itF->second.Y, itF->second.Z);
+        nv->index = (int)newVerts.size();
+        newVerts.push_back(nv);
+        mapF[itF->first] = nv;
+    }
+    map<pair<Vertex*, Vertex*>, Point3D>::iterator itE;
+    for (itE = pointsArete.begin(); itE != pointsArete.end(); ++itE) {
+        Vertex* nv = new Vertex();
+        nv->point = new Point3D(itE->second.X, itE->second.Y, itE->second.Z);
+        nv->index = (int)newVerts.size();
+        newVerts.push_back(nv);
+        mapE[itE->first] = nv;
+    }
+
+    for (i = 0; i < faces.size(); i++) {
+        Face* f = faces[i];
+        if (f == NULL || f->halfedge == NULL) continue;
+        HalfEdge* h = f->halfedge;
+        do {
+            Vertex* v = h->source;
+            Vertex* w = h->next->source;
+            Vertex* u = h->prev->source;
+
+            Vertex* vs[4];
+            vs[0] = mapV[v];
+            vs[1] = mapE[makeEdgeKey(v, w)];
+            vs[2] = mapF[f];
+            vs[3] = mapE[makeEdgeKey(u, v)];
+
+            int k = 4;
+            Face* nf = new Face();
+            nf->index = (int)newFaces.size();
+            newFaces.push_back(nf);
+
+            HalfEdge* hs[4];
+            int a;
+            for (a = 0; a < k; a++) {
+                hs[a] = new HalfEdge();
+                hs[a]->source = vs[a];
+                hs[a]->face = nf;
+                hs[a]->index = (int)newHedges.size();
+                newHedges.push_back(hs[a]);
+                if (vs[a]->originof == NULL) vs[a]->originof = hs[a];
+            }
+            nf->halfedge = hs[0];
+            for (a = 0; a < k; a++) {
+                hs[a]->next = hs[(a + 1) % k];
+                hs[a]->prev = hs[(a + k - 1) % k];
+                mapTwin[make_pair(vs[a], vs[(a + 1) % k])] = hs[a];
+                map<pair<Vertex*, Vertex*>, HalfEdge*>::iterator itT;
+                itT = mapTwin.find(make_pair(vs[(a + 1) % k], vs[a]));
+                if (itT != mapTwin.end()) {
+                    hs[a]->twin = itT->second;
+                    itT->second->twin = hs[a];
+                }
+            }
+            h = h->next;
+        } while (h != f->halfedge && h != NULL);
+    }
+
+    clear();
+    vertices = newVerts;
+    halfedges = newHedges;
+    faces = newFaces;
+    computeNormals();
+}
+
 static void collapseEdge(Mesh* mesh, HalfEdge* h)
 {
     if (h == NULL || h->twin == NULL) return;

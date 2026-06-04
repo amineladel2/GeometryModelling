@@ -28,6 +28,7 @@ public:
     bool triangulate(Face* f);
     void buildRevolutionSurface(std::vector<Point3D> profile, int steps);
     void simplify();
+    void subdivisionCatmullClark();
 };
 
 #endif
