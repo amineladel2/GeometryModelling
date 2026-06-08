@@ -26,7 +26,7 @@
 
 using namespace std;
 
-// Variables globales du viewer (style cours debutant)
+// Variables globales du viewer
 Mesh* mesh;
 Point3D* pickedpoint;
 HalfEdge* closest_edge;
@@ -502,8 +502,8 @@ void initInterface(int argc, char* argv[])
     glClearColor(1, 1, 1, 0);
     glEnable(GL_MULTISAMPLE);
 
-    GLuint vs = initshaders(GL_VERTEX_SHADER, "shaders/Light.vert.glsl");
-    GLuint fs = initshaders(GL_FRAGMENT_SHADER, "shaders/Light.frag.glsl");
+    GLuint vs = initshaders(GL_VERTEX_SHADER, "shaders/light.vert.glsl");
+    GLuint fs = initshaders(GL_FRAGMENT_SHADER, "shaders/light.frag.glsl");
     shaderprogram = initprogram(vs, fs);
 
     int sm1 = glutCreateMenu(menu);

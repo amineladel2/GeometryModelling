@@ -12,18 +12,18 @@ find_library(GLEW_LIBRARY NAMES GLEW glew
 
 include_directories(
     ${GLEW_INCLUDE_DIR}
-    ${CMAKE_SOURCE_DIR}/Include
+    ${CMAKE_SOURCE_DIR}/include
 )
 
 set(SOURCE_FILES
-    src/Main.cpp
-    src/Point3D.cpp
-    src/Vector3D.cpp
-    src/HalfEdge.cpp
-    src/Vertex.cpp
-    src/Face.cpp
-    src/Mesh.cpp
-    src/GeometryTests.cpp
+    src/main.cpp
+    src/point3d.cpp
+    src/vector3d.cpp
+    src/halfedge.cpp
+    src/vertex.cpp
+    src/face.cpp
+    src/mesh.cpp
+    src/geometrytests.cpp
 )
 
 add_executable(${PROJECT_NAME} ${SOURCE_FILES})
@@ -37,7 +37,7 @@ target_link_libraries(${PROJECT_NAME}
 
 add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
     COMMAND ${CMAKE_COMMAND} -E copy_directory
-        ${CMAKE_SOURCE_DIR}/Shaders $<TARGET_FILE_DIR:${PROJECT_NAME}>/Shaders
+        ${CMAKE_SOURCE_DIR}/shaders $<TARGET_FILE_DIR:${PROJECT_NAME}>/shaders
     COMMAND ${CMAKE_COMMAND} -E copy
         ${CMAKE_SOURCE_DIR}/assets/meshes/cgear.obj
         $<TARGET_FILE_DIR:${PROJECT_NAME}>/cgear.obj

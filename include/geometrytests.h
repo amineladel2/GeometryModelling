@@ -3,7 +3,7 @@
 
 class Mesh;
 
-// Tests automatiques demandes dans le cours (half-edge, triangulation, normales)
+// Tests geometrie
 void testHalfEdges(Mesh* mesh);
 void testTriangulation(Mesh* mesh);
 void testNormals(Mesh* mesh);

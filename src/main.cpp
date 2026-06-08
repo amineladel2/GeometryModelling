@@ -13,7 +13,7 @@
 
 using namespace std;
 
-// IDs du menu (numeros simples pour debutant)
+// IDs du menu
 enum {
     MENU_SHADING = 1, MENU_MESH, MENU_WIREFRAME, MENU_VERTICES, MENU_NORMALS, MENU_SILHOUETTE,
     MENU_CATMULL, MENU_INFLATE, MENU_SIMPLIFY,
@@ -204,7 +204,7 @@ void display()
         glBindVertexArray(0);
     }
 
-    // Silhouette (devoir obligatoire)
+    // Silhouette
     if (drawsilhouette) {
         glLineWidth(4.0);
         color[0] = 1.0f; color[1] = 0.0f; color[2] = 0.0f; color[3] = 1.0f;
